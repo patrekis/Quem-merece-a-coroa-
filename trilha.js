@@ -15,7 +15,7 @@ let gain;
 function applyVolume() {
   const level = Number(volume.value) / 100;
   if (nativeVolume) track.volume = level;
-  if (gain) gain.gain.value = level;
+  if (gain) gain.gain.value = track.muted ? 0 : level;
   volume.setAttribute('aria-valuetext', volume.value + '%');
 }
 
@@ -58,11 +58,11 @@ volume.addEventListener('input', () => {
 mute.addEventListener('click', () => {
   if (Number(volume.value) === 0) {
     volume.value = lastAudibleVolume;
-    applyVolume();
     track.muted = false;
   } else {
     track.muted = !track.muted;
   }
+  applyVolume();
   updateMute();
 });
 

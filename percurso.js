@@ -5,11 +5,16 @@ const reducedNavigation = matchMedia('(prefers-reduced-motion: reduce)');
 
 function interruptNavigation() {
   nativeNavigation?.kill();
+  nativeNavigation = undefined;
 }
 
 window.addEventListener('wheel', interruptNavigation, { passive: true });
 window.addEventListener('touchstart', interruptNavigation, { passive: true });
-window.addEventListener('popstate', interruptNavigation);
+window.addEventListener('popstate', () => {
+  interruptNavigation();
+  chapterFade?.cancel();
+  scroll?.resize();
+});
 
 document.addEventListener('click', event => {
   const link = event.target.closest('a[href^="#"]');
@@ -29,13 +34,14 @@ document.addEventListener('click', event => {
   interruptNavigation();
   if (reducedNavigation.matches) {
     const main = document.querySelector('main');
-    chapterFade = main.animate([{ opacity: 1 }, { opacity: 0.32 }], {
+    const fadeOut = main.animate([{ opacity: 1 }, { opacity: 0.32 }], {
       duration: 120, fill: 'forwards'
     });
-    chapterFade.onfinish = () => {
+    chapterFade = fadeOut;
+    fadeOut.onfinish = () => {
       window.scrollTo({ top: destination, behavior: 'instant' });
       focus();
-      chapterFade.cancel();
+      fadeOut.cancel();
       chapterFade = main.animate([{ opacity: 0.32 }, { opacity: 1 }], { duration: 200 });
     };
     return;
@@ -66,12 +72,20 @@ if (window.gsap && window.ScrollTrigger) {
     if (!window.Lenis) return;
     const instance = new Lenis({ lerp: 0.12, syncTouch: false });
     const tick = seconds => instance.raf(seconds * 1000);
+    const artwork = document.querySelector('dialog');
+    const modalState = new MutationObserver(() => {
+      if (artwork.open) instance.stop();
+      else instance.start();
+    });
     scroll = instance;
     instance.on('scroll', ScrollTrigger.update);
+    modalState.observe(artwork, { attributes: true, attributeFilter: ['open'] });
+    if (artwork.open) instance.stop();
     gsap.ticker.add(tick);
     root.dataset.scrollAuthority = 'lenis';
     return () => {
       gsap.ticker.remove(tick);
+      modalState.disconnect();
       instance.destroy();
       scroll = undefined;
       delete root.dataset.scrollAuthority;
